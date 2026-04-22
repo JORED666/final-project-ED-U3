@@ -1,0 +1,402 @@
+\documentclass{cys}
+
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,mexico,es-tabla]{babel}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\addto\captionsspanish{%
+  \renewcommand{\figurename}{Fig.}%
+  \renewcommand{\abstractname}{Resumen.}
+}
+
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    breaklines=true,
+    captionpos=b,
+    language=Python
+}
+
+\title{Modelado y Simulación del Vaciado de un Tanque Mediante Ecuaciones Diferenciales Ordinarias}
+
+\author{
+    González Abarca, Edy Jordan$^1$,
+    Mazariegos Laguna, Carlos Andrés$^1$,
+    Ramírez Trujillo, Karolina Guadalupe$^1$
+}
+
+\affil{
+    $^1$ Universidad Politécnica de Chiapas, Ingeniería en Software,
+    Suchiapa, México \authorcr \authorcr
+    Materia: Ecuaciones Diferenciales 5.C \authorcr
+    Profesor: Mtro. Alonso Guadalupe Hernández Mendoza \authorcr \authorcr
+}
+
+\begin{document}
+
+\maketitle
+\renewcommand{\tablename}{Tabla}
+
+% ── Resumen en español ──────────────────────────────────────────
+\begin{resumen}
+El presente trabajo modela matemáticamente el proceso de vaciado de un
+tinaco doméstico cilíndrico aplicando la Ley de Torricelli, que relaciona
+la velocidad de salida de un fluido con la altura del nivel de agua.
+A partir de un balance de masa se plantea una ecuación diferencial ordinaria
+de primer orden, cuya solución analítica se contrasta con la resolución
+numérica obtenida mediante el método de Runge-Kutta de orden cuatro y cinco,
+implementado en Python con la biblioteca \texttt{scipy.integrate}.
+Se generaron visualizaciones del comportamiento de la altura del fluido
+en función del tiempo, así como una animación dinámica que ilustra el
+proceso de vaciado. Adicionalmente, se desarrolló un modelo predictivo
+aplicado a un hogar de cuatro personas para estimar la autonomía hídrica
+del tinaco bajo distintos escenarios de consumo y diámetros de salida.
+Los resultados muestran que el vaciado sigue una evolución no lineal,
+donde la velocidad de descarga disminuye progresivamente conforme
+desciende el nivel del agua.
+\end{resumen}
+
+\begin{palabrasclave}
+Ecuaciones diferenciales ordinarias, Ley de Torricelli, vaciado de tanque,
+Runge-Kutta, simulación numérica, Python, modelo predictivo.
+\end{palabrasclave}
+
+% ── Título y resumen en inglés ──────────────────────────────────
+\othertitle{Modeling and Simulation of Tank Emptying Using Ordinary Differential Equations}
+
+\begin{abstract}
+This work mathematically models the emptying process of a cylindrical
+domestic water tank by applying Torricelli's Law, which relates the
+outflow velocity of a fluid to the water level height.
+From a mass balance, a first-order ordinary differential equation is
+formulated, whose analytical solution is compared to the numerical solution
+obtained via the fourth and fifth order Runge-Kutta method, implemented
+in Python using the \texttt{scipy.integrate} library.
+Visualizations of the water height as a function of time were generated,
+along with a dynamic animation of the emptying process.
+A predictive model was also developed for a household of four people
+to estimate the water tank autonomy under different consumption scenarios
+and outlet diameters. Results show that emptying follows a nonlinear
+pattern, where the discharge velocity progressively decreases as the
+water level drops.
+\end{abstract}
+
+\begin{keywords}
+Ordinary differential equations, Torricelli's Law, tank emptying,
+Runge-Kutta, numerical simulation, Python, predictive model.
+\end{keywords}
+
+% ════════════════════════════════════════════════════════════════
+\section{Introducción}
+\label{sec:introduccion}
+
+El agua es un recurso esencial cuya gestión eficiente representa un
+problema de ingeniería con impacto directo en la vida cotidiana.
+En México, el tinaco doméstico es el sistema de almacenamiento más común
+en viviendas urbanas y rurales, por lo que comprender su comportamiento
+hidráulico resulta de gran utilidad práctica.
+
+El vaciado de un depósito es un fenómeno clásico de la mecánica de
+fluidos que puede modelarse con precisión mediante ecuaciones diferenciales
+ordinarias~\cite{zill:2018}. La Ley de Torricelli, derivada del principio
+de Bernoulli, establece que la velocidad de un fluido que sale por un
+orificio es proporcional a la raíz cuadrada de la altura del nivel del
+fluido~\cite{munson:2013}.
+
+El objetivo de este trabajo es integrar conocimientos de cálculo
+diferencial, programación en Python y modelado de sistemas físicos para
+plantear y resolver la EDO del vaciado, visualizar el proceso mediante
+una animación, y aplicar el modelo a un caso real de consumo doméstico.
+
+% ════════════════════════════════════════════════════════════════
+\section{Marco Teórico}
+\label{sec:marco}
+
+\subsection{Principio de Bernoulli}
+
+El principio de Bernoulli expresa la conservación de energía para fluidos
+incompresibles en flujo estacionario~\cite{munson:2013}:
+
+\begin{equation}
+\frac{P}{\rho g} + \frac{v^2}{2g} + z = \text{constante}
+\end{equation}
+
+donde $P$ es la presión, $\rho$ la densidad del fluido, $g$ la
+aceleración gravitacional, $v$ la velocidad y $z$ la altura.
+
+\subsection{Ley de Torricelli}
+
+Aplicando Bernoulli entre la superficie libre del fluido y el orificio
+de salida se obtiene~\cite{munson:2013}:
+
+\begin{equation}
+v_{\text{salida}} = C_d \sqrt{2gh}
+\label{eq:torricelli}
+\end{equation}
+
+donde $h$ es la altura del fluido sobre el orificio y $C_d$ es el
+coeficiente de descarga; para orificios circulares estándar
+$C_d \approx 0.61$.
+
+\subsection{Método de Runge-Kutta}
+
+El método RK45 es una técnica de integración numérica ampliamente
+utilizada para resolver ecuaciones diferenciales ordinarias con alta
+precisión y estabilidad~\cite{burden:2011}. Aproxima la solución mediante:
+
+\begin{equation}
+y_{n+1} = y_n + \frac{h}{6}(k_1 + 2k_2 + 2k_3 + k_4)
+\end{equation}
+
+donde $k_1, k_2, k_3, k_4$ son evaluaciones de la función en distintos
+puntos del intervalo. Su implementación en Python se realiza a través
+de la biblioteca \texttt{scipy.integrate}~\cite{scipy:2020}.
+
+% ════════════════════════════════════════════════════════════════
+\section{Modelo Matemático}
+\label{sec:modelo}
+
+\subsection{Planteamiento de la EDO}
+
+Considerando un tanque cilíndrico de sección transversal $A_T$ con un
+orificio de área $a$ en la base, el balance de masa da~\cite{zill:2018}:
+
+\begin{equation}
+A_T \frac{dh}{dt} = -C_d \cdot a \cdot \sqrt{2gh}
+\end{equation}
+
+Definiendo la constante $k = C_d \cdot \frac{a}{A_T} \cdot \sqrt{2g}$,
+la EDO se simplifica a:
+
+\begin{equation}
+\boxed{\frac{dh}{dt} = -k\sqrt{h}}
+\label{eq:edo}
+\end{equation}
+
+\subsection{Variables y Parámetros}
+
+\begin{table}[H]
+\centering
+\caption{Parámetros del sistema}
+\begin{tabular}{clcc}
+\hline
+\textbf{Símbolo} & \textbf{Descripción} & \textbf{Valor} & \textbf{Unidad} \\
+\hline
+$R_T$  & Radio del tanque     & 0.30   & m \\
+$A_T$  & Área transversal     & 0.2827 & m$^2$ \\
+$r_o$  & Radio del orificio   & 0.01   & m \\
+$a$    & Área del orificio    & $3.14\times10^{-4}$ & m$^2$ \\
+$C_d$  & Coef. de descarga    & 0.61   & --- \\
+$g$    & Gravedad             & 9.81   & m/s$^2$ \\
+$H_0$  & Altura inicial       & 1.20   & m \\
+\hline
+\end{tabular}
+\label{tab:parametros}
+\end{table}
+
+\subsection{Solución Analítica}
+
+Separando variables e integrando la ecuación~\eqref{eq:edo}~\cite{zill:2018}:
+
+\begin{equation}
+h(t) = \left(\sqrt{H_0} - \frac{k}{2}t\right)^2
+\label{eq:sol_analitica}
+\end{equation}
+
+El tiempo de vaciado completo es:
+
+\begin{equation}
+t^* = \frac{2\sqrt{H_0}}{k} = 729.8\text{ s} \approx 12.2\text{ min}
+\end{equation}
+
+\subsection{Supuestos y Limitaciones del Modelo}
+
+El modelo desarrollado se basa en las siguientes hipótesis:
+
+\begin{itemize}
+\item El fluido es ideal e incompresible.
+\item No se consideran pérdidas por fricción ni viscosidad.
+\item El orificio de salida es pequeño en comparación con el área del tanque.
+\item El tanque es de sección transversal constante (cilíndrico).
+\item El coeficiente de descarga $C_d$ se considera constante.
+\item No existe entrada de fluido durante el proceso de vaciado.
+\end{itemize}
+
+Estas simplificaciones permiten obtener una solución analítica cerrada;
+sin embargo, limitan la precisión del modelo en condiciones reales~\cite{chapra:2010}.
+
+% ════════════════════════════════════════════════════════════════
+\section{Metodología}
+\label{sec:metodologia}
+
+\subsection{Implementación en Python}
+
+La simulación se implementó en Python utilizando \texttt{numpy},
+\texttt{scipy} y \texttt{matplotlib}~\cite{scipy:2020}.
+El fragmento principal del solucionador numérico es:
+
+\begin{lstlisting}[caption={Resolución numérica con RK45}]
+from scipy.integrate import solve_ivp
+import numpy as np
+
+def dh_dt(t, h):
+    h_val = max(h[0], 0.0)
+    return [-k * np.sqrt(h_val)]
+
+sol = solve_ivp(
+    fun    = dh_dt,
+    t_span = (0, T_MAX),
+    y0     = [H0],
+    t_eval = np.linspace(0, T_MAX, 2000),
+    method = "RK45",
+    rtol   = 1e-6,
+)
+\end{lstlisting}
+
+% ════════════════════════════════════════════════════════════════
+\section{Resultados y Gráficas}
+\label{sec:resultados}
+
+\subsection{Altura vs Tiempo}
+
+La Fig.~\ref{fig:altura} muestra la evolución de la altura del fluido
+obtenida numéricamente y analíticamente. Ambas curvas presentan
+excelente concordancia, validando la implementación~\cite{chapra:2010}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{grafica_altura_tiempo.png}
+\caption{Altura del fluido vs tiempo.}
+\label{fig:altura}
+\end{figure}
+
+\subsection{Análisis de Escenarios}
+
+La Fig.~\ref{fig:escenarios} compara el vaciado bajo distintos diámetros
+de orificio y distintos niveles iniciales.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{grafica_escenarios.png}
+\caption{Comparación de escenarios de vaciado.}
+\label{fig:escenarios}
+\end{figure}
+
+% ════════════════════════════════════════════════════════════════
+\section{Animación}
+\label{sec:animacion}
+
+Se desarrolló una animación en formato GIF que ilustra el descenso
+progresivo del nivel del fluido. La Fig.~\ref{fig:gif} muestra un
+fotograma representativo de la simulación.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.5\linewidth]{frame_animacion.png}
+\caption{Fotograma de la animación del vaciado del tanque.}
+\label{fig:gif}
+\end{figure}
+
+% ════════════════════════════════════════════════════════════════
+\section{Modelo Predictivo}
+\label{sec:predictivo}
+
+\subsection{Aplicación Doméstica}
+
+Se aplicó el modelo a un tinaco doméstico con las siguientes condiciones:
+
+\begin{itemize}
+\item Capacidad del tinaco: 339 L
+\item Consumo promedio por persona: 150 L/día
+\item Familia de 4 personas: 600 L/día
+\item Autonomía estimada: 0.6 días (13.6 horas)
+\end{itemize}
+
+\subsection{Tiempo de Vaciado por Diámetro}
+
+\begin{table}[H]
+\centering
+\caption{Tiempo de vaciado vs diámetro del orificio}
+\begin{tabular}{ccc}
+\hline
+\textbf{Diámetro [cm]} & \textbf{$t^*$ [min]} & \textbf{Vel. inicial [m/s]} \\
+\hline
+1.0 & 48.7 & 2.960 \\
+1.5 & 21.6 & 2.960 \\
+2.0 & 12.2 & 2.960 \\
+2.5 &  7.8 & 2.960 \\
+3.0 &  5.4 & 2.960 \\
+\hline
+\end{tabular}
+\label{tab:diametros}
+\end{table}
+
+\subsection{Análisis de Resultados}
+
+El comportamiento del sistema confirma la naturaleza no lineal del modelo,
+ya que la ecuación diferencial cumple $\frac{dh}{dt} \propto \sqrt{h}$.
+Esto implica que la velocidad de descenso del nivel del fluido es mayor
+al inicio del proceso, cuando la altura es elevada y la presión
+hidrostática es máxima. Conforme disminuye la altura, la velocidad de
+salida se reduce progresivamente, generando una desaceleración en el
+vaciado~\cite{munson:2013}.
+
+La concordancia entre la solución analítica y la numérica (RK45) valida
+tanto el modelo matemático como su implementación
+computacional~\cite{burden:2011}.
+
+El diámetro del orificio tiene un impacto significativo: dado que
+$A \propto d^2$, duplicar el diámetro cuadruplica el área de salida,
+reduciendo drásticamente el tiempo de vaciado. Esta relación se refleja
+en la constante $k = C_d \frac{a}{A_T}\sqrt{2g}$~\cite{chapra:2010}.
+
+El modelo predictivo indica que un tinaco de 339 L abastece a una familia
+de cuatro personas durante aproximadamente 13.6 horas bajo consumo promedio.
+
+% ════════════════════════════════════════════════════════════════
+\section{Conclusiones}
+\label{sec:conclusiones}
+
+\begin{enumerate}
+\item Se modeló exitosamente el vaciado de un tinaco mediante la Ley de
+Torricelli~\cite{munson:2013}, obteniendo una EDO de primer orden con
+solución analítica cerrada~\cite{zill:2018}.
+
+\item La implementación numérica con RK45 en Python~\cite{scipy:2020}
+reprodujo fielmente la solución analítica, confirmando la validez
+del modelo~\cite{burden:2011}.
+
+\item La animación generada permite visualizar intuitivamente el fenómeno
+hidráulico y facilita la comprensión del modelo matemático.
+
+\item El modelo predictivo reveló que un tinaco doméstico estándar
+abastece a una familia de 4 personas durante aproximadamente 13.6 horas.
+
+\item El diámetro del orificio es el parámetro más sensible del sistema,
+con una relación inversa entre diámetro y tiempo de vaciado~\cite{chapra:2010}.
+\end{enumerate}
+
+% ════════════════════════════════════════════════════════════════
+\small{
+\bibliographystyle{cys}
+\bibliography{biblio}
+}
+\normalsize
+
+\begin{biography}[]{}
+\end{biography}
+
+{\vskip 12pt}
+\noindent
+\footnotesize{\textit{
+    Artículo recibido el \today.\\
+    Materia: Ecuaciones Diferenciales 5.C ---
+    Profesor: Mtro. Alonso Guadalupe Hernández Mendoza
+}}
+
+\end{document}
